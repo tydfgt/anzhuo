@@ -1,0 +1,3 @@
+com.example.helloworld
+string app_name
+style Theme_HelloWorld
