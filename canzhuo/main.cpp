@@ -1,12 +1,8 @@
 #include "mainwindow.h"
 #include <QApplication>
-#include <QQuickWindow>
 
 int main(int argc, char *argv[])
 {
-    // Redmi Android 15 修复：OpenGL 死锁 → 强制软件渲染
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
-
     QApplication a(argc, argv);
 
     a.setApplicationName(QObject::tr("Qt演示程序"));

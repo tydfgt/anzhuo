@@ -7,7 +7,7 @@
 确保以下目录已存在：
 
 - Android SDK：`/home/cedar/Android/Sdk`
-- Qt for Android：`/home/cedar/Qt/6.11.0/android_arm64_v8a`
+- Qt for Android：`/home/cedar/Qt/6.8.3/android_arm64_v8a`
 
 如果 `~/.android/repositories.cfg` 不存在，先创建：
 
@@ -102,14 +102,14 @@ adb install /home/cedar/anzhuo/canzhuo/android-build/build/outputs/apk/debug/and
 cd ~/anzhuo/canzhuo
 make clean
 ANDROID_NDK_ROOT=~/Android/Sdk/ndk/android-ndk-r27c \
-  ~/Qt/6.11.0/gcc_64/bin/qmake6 -o Makefile QtDemo.pro \
-  -qtconf ~/Qt/6.11.0/android_x86_64/bin/target_qt.conf \
+  ~/Qt/6.8.3/gcc_64/bin/qmake6 -o Makefile QtDemo.pro \
+  -qtconf ~/Qt/6.8.3/android_x86_64/bin/target_qt.conf \
   -spec android-clang
 make -j$(nproc)
 cp libQtDemo_x86_64.so android-build/libs/x86_64/
 cp ~/Android/Sdk/ndk/android-ndk-r27c/.../x86_64-linux-android/libc++_shared.so android-build/libs/x86_64/
 # 修改 gradle.properties: qtTargetAbiList=x86_64, qtAndroidDir=android_x86_64
-~/Qt/6.11.0/gcc_64/bin/androiddeployqt --input android-QtDemo-deployment-settings.json --output android-build --android-platform android-36 --gradle
+~/Qt/6.8.3/gcc_64/bin/androiddeployqt --input android-QtDemo-deployment-settings.json --output android-build --android-platform android-36 --gradle
 adb install android-build/build/outputs/apk/debug/android-build-debug.apk
 ```
 
@@ -118,14 +118,14 @@ adb install android-build/build/outputs/apk/debug/android-build-debug.apk
 ```bash
 make clean
 ANDROID_NDK_ROOT=~/Android/Sdk/ndk/android-ndk-r27c \
-  ~/Qt/6.11.0/gcc_64/bin/qmake6 -o Makefile QtDemo.pro \
-  -qtconf ~/Qt/6.11.0/android_arm64_v8a/bin/target_qt.conf \
+  ~/Qt/6.8.3/gcc_64/bin/qmake6 -o Makefile QtDemo.pro \
+  -qtconf ~/Qt/6.8.3/android_arm64_v8a/bin/target_qt.conf \
   -spec android-clang
 make -j$(nproc)
 cp libQtDemo_arm64-v8a.so android-build/libs/arm64-v8a/
 cp ~/Android/Sdk/ndk/android-ndk-r27c/.../aarch64-linux-android/libc++_shared.so android-build/libs/arm64-v8a/
 # 修改 gradle.properties: qtTargetAbiList=arm64-v8a, qtAndroidDir=android_arm64_v8a
-~/Qt/6.11.0/gcc_64/bin/androiddeployqt --input android-QtDemo-deployment-settings.json --output android-build --android-platform android-36 --gradle
+~/Qt/6.8.3/gcc_64/bin/androiddeployqt --input android-QtDemo-deployment-settings.json --output android-build --android-platform android-36 --gradle
 adb install android-build/build/outputs/apk/debug/android-build-debug.apk
 ```
 
@@ -156,19 +156,19 @@ Failed to acquire deadlock protector for 'QAndroidPlatformOpenGLWindow::eglSurfa
 while already locked by 'QtAndroidAccessibility::runInObjectContext()'
 ```
 
-**原因**：Qt 6.11.0 新增的死锁保护器与 MIUI 无障碍服务（`MLAaccessibilityService`）冲突。
+**根因**：Qt 6.11.0 在 EGL 死锁保护器获取失败时调用 `qFatal()` 崩溃。
+Qt 6.8.3 同样有死锁保护器，但获取失败时只是静默返回，不会崩溃。
+MIUI 无障碍服务（`MLAaccessibilityService`）触发 `QtAndroidAccessibility` 
+先占用锁 → EGL 尝试获取同一把锁 → Qt 6.11 直接 `qFatal`。
 
-**临时验证**：
+**解决**：**使用 Qt 6.8.3 LTS，不用 6.11.0**。
 ```bash
-# 关闭无障碍测试（确认问题用，测试完后记得恢复）
-adb shell settings put secure accessibility_enabled 0
-adb shell settings put secure enabled_accessibility_services ""
-# 恢复
-adb shell settings put secure accessibility_enabled 1
-adb shell settings put secure enabled_accessibility_services "com.milink.service/com.miui.circulate.world.MLAccessibilityService"
+# 通过 Maintenance Tool 安装 Qt 6.8.3 (LTS)
+/home/cedar/Qt/MaintenanceTool
+# 构建时用 6.8.3 的 qmake 和 androiddeployqt
+~/Qt/6.8.3/gcc_64/bin/qmake6 ...
+~/Qt/6.8.3/gcc_64/bin/androiddeployqt ...
 ```
-
-**终极方案**：降级到 Qt 6.8 LTS（该版本无死锁保护器 bug）。
 
 ### 3. ARM64 模拟器无法在 x86_64 上运行
 
