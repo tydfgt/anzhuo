@@ -1,0 +1,17 @@
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "bce-v3/ALTAKSP-nJTgC1QT4XC9Gr6tEk3fA/ccd7142f8f9a7dacb455c1924f63ca46fecf9f00",
+    "ANTHROPIC_BASE_URL": "https://qianfan.baidubce.com/anthropic/coding",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "API_TIMEOUT_MS": "600000",
+    "ANTHROPIC_MODEL": "qianfan-code-latest",
+    "ANTHROPIC_SMALL_FAST_MODEL": "qianfan-code-latest",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qianfan-code-latest",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "qianfan-code-latest",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "qianfan-code-latest"
+  },
+  "permissions": {
+    "allow": [],
+    "deny": []
+  }
+}

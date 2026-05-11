@@ -1,0 +1,21 @@
+# Qt 编译产物
+*.o
+*.so
+moc_*.cpp
+moc_predefs.h
+.qmake.stash
+Makefile
+
+# Android 构建产物
+android-build/build/
+android-build/.gradle/
+android-build/gradlew
+android-build/gradlew.bat
+android-build/gradle/wrapper/
+android-build/local.properties
+
+# 下载的安装包（太大）
+*.zip
+
+# IDE
+.vscode/
