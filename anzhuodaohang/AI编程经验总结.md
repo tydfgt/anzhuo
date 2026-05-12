@@ -179,8 +179,12 @@ adb shell am start -n com.agv.navigator/org.qtproject.qt.android.bindings.QtActi
 | 取消不保存 | GET | `/yhs-robot/cmd/cancel_scan_map` |
 | 地图PNG | GET | `/yhs-robot/data/get_map_png?map_name=?` → JSON `data` |
 | 地图列表 | GET | `/yhs-robot/data/list_maps` |
-| 当前地图 | GET | `/yhs-robot/cmd/use_map` |
+| 查询当前地图 | GET | `/yhs-robot/cmd/use_map` |
+| 切换地图 | POST | `/yhs-robot/cmd/use_map?map_name=?` |
 | 删除地图 | POST | `/yhs-robot/cmd/delete_map?map_name=?` |
+| 获取特殊区域 | GET | `/yhs-robot/obstacle?map_name=?` |
+| 设置特殊区域 | POST | `/yhs-robot/obstacle?map_name=?` (JSON body) |
+| 原图编辑 | POST | `/yhs-robot/cmd/edit_map?map_name=?` (JSON array) |
 
 ---
 
@@ -192,3 +196,145 @@ adb shell am start -n com.agv.navigator/org.qtproject.qt.android.bindings.QtActi
 4. **指名框架版本**：「使用 Qt 6.8.3 + QML + Material style，不要用 Qt5 写法」
 5. **逐步排查**：「先加日志定位失败点，不要猜原因」
 6. **提供上下文**：「附上关键文件内容，尤其是 .pro、CMakeLists.txt、build.gradle」
+
+---
+
+## 九、QML 地图编辑器踩坑记录
+
+### 9.1 Flickable vs ScrollView — 滚动可靠性
+
+**❌ Flickable**：在 Android 上极易被 `PinchArea`、`MultiPointTouchArea`、`MouseArea` 拦截触摸事件，导致无法滚动。
+
+**✅ ScrollView**：Android 原生滚动，不受触摸事件拦截影响。
+
+```qml
+// ✅ 推荐：ScrollView 用于图片浏览
+ScrollView {
+    id: scrollView
+    contentWidth: img.implicitWidth * zoom
+    contentHeight: img.implicitHeight * zoom
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff  // 隐藏滚动条
+    ScrollBar.vertical.policy: ScrollBar.AlwaysOff
+
+    Image { id: img; width: implicitWidth * zoom; ... }
+}
+```
+
+### 9.2 PinchArea 会拦截单指事件！
+
+**核心问题**：`PinchArea` 放在 `Flickable` 内部或外部都会吃掉单指触摸，导致 Flickable 无法滚动。
+
+**解决方案**：放弃 PinchArea，用 Slider + 按钮控制缩放。
+
+```qml
+// ✅ Slider 缩放，100% 可靠
+Slider { id: zoomSlider; from: 0.3; to: 5.0; value: 1.0 }
+Image { width: implicitWidth * zoomSlider.value }
+```
+
+### 9.3 Canvas 坐标缩放
+
+当 Image 被缩放到 `implicitWidth * zoom` 时，Canvas 内的绘制坐标也需要乘以 `zoom`：
+
+```qml
+Image {
+    width: implicitWidth * zoomSlider.value
+    Canvas {
+        onPaint: {
+            // 顶点坐标存在原始尺寸，绘制时需乘 zoom
+            ctx.arc(vertex.x * zoomSlider.value, vertex.y * zoomSlider.value, 10, ...)
+        }
+    }
+}
+```
+
+### 9.4 ColumnLayout 内不能居中浮层
+
+**❌ 错误**：在 `ColumnLayout` 内部放 `anchors.centerIn: parent` 的浮层——ColumnLayout 会按流式布局排列它，`anchors` 被忽略。
+
+**✅ 正确**：浮层放在 ColumnLayout 的同级 Item 内，用 `z` 提升层级：
+
+```qml
+Item {
+    anchors.fill: parent
+    ColumnLayout { ... }              // 主界面
+    Rectangle {                       // 浮层 overlay
+        anchors.centerIn: parent
+        z: 100; visible: condition
+    }
+}
+```
+
+### 9.5 QML 括号匹配验证
+
+QML 文件复杂时，用 Python 快速检查括号是否匹配：
+
+```bash
+python3 -c "
+with open('file.qml') as f: c=f.read()
+d=c.count('{')-c.count('}')
+print('OK' if d==0 else f'Missing {d} braces')
+"
+```
+
+### 9.6 data: URI 图片的 implicitWidth 时序问题
+
+`Image { source: "data:image/png;base64,..." }` 加载是**异步**的。访问 `implicitWidth` 时可能为 0。
+
+**❌ 错误**：在图片加载完成前用 `implicitWidth` 做边界检查——始终为 0，条件恒假/恒真。
+
+**✅ 正确**：只在 `onStatusChanged: Image.Ready` 后使用，或加 `implicitWidth > 0` 守卫。
+
+### 9.7 Dialog 定位
+
+**❌** `anchors.centerIn: parent` — Dialog 挂载在 Overlay 上，parent 不是可视区域。
+
+**✅** 不设 anchors，Dialog 自动居中。或设固定 `width/height`。
+
+### 9.8 两步分离设计模式
+
+将「采集顶点」和「发送 API」分离到不同步骤：
+
+```
+步骤1：弹窗 → 取4个顶点 → 点"完成"关闭
+步骤2：主页出现「发送区域」→ 选类型 → 发送 API
+```
+
+好处：用户可以先确认坐标再决定是否发送，降低误操作。
+
+---
+
+## 十、离线瓦片经验（OSM / 高德）
+
+### 10.1 中国大陆瓦片源选择
+
+| 源 | 地址 | 国内访问 |
+|----|------|---------|
+| OSM 官方 | `tile.openstreetmap.org` | ❌ 被墙 |
+| OSM Germany | `tile.openstreetmap.de` | ✅ 可用 |
+| 高德 | `webrd0{s}.is.autonavi.com` | ✅ 极快 |
+
+### 10.2 Qt OSM Plugin 配置本地 Provider
+
+```qml
+Plugin {
+    name: "osm"
+    PluginParameter {
+        name: "osm.mapping.providersrepository.address"
+        value: "qrc:/osm_providers.json"  // 本地 JSON，不来联网获取
+    }
+    PluginParameter { name: "osm.mapping.cache.disk.size"; value: "209715200" }
+}
+```
+
+`osm_providers.json` 格式：
+```json
+[{
+    "providerName": "amap",
+    "urlTemplate": "https://webrd0{s}.is.autonavi.com/appmaptile?...&x={x}&y={y}&z={z}",
+    "subdomain": ["1","2","3","4"],
+    "maximumZoomLevel": 18, "minimumZoomLevel": 1, "tileSize": 256
+}]
+```
+
+> 注意：字段名是 `subdomain`（单数），不是 `subdomains`。`qrc:/` 路径需要将 JSON 加入 `.qrc` 资源文件。
