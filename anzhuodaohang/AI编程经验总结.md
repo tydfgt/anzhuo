@@ -185,6 +185,8 @@ adb shell am start -n com.agv.navigator/org.qtproject.qt.android.bindings.QtActi
 | 获取特殊区域 | GET | `/yhs-robot/obstacle?map_name=?` |
 | 设置特殊区域 | POST | `/yhs-robot/obstacle?map_name=?` (JSON body) |
 | 原图编辑 | POST | `/yhs-robot/cmd/edit_map?map_name=?` (JSON array) |
+| 机器人移动 | POST | `/yhs-robot/cmd/robot_move` (循环>10Hz, JSON body `{speed:{linearSpeed,slip_angle,angularSpeed}}`) |
+| 实时速度 | GET | `/yhs-robot/real_time_data/angular_linear` → `{linear:{x,y,z}, angular:{x,y,z}, angle}` |
 
 ---
 
@@ -338,3 +340,59 @@ Plugin {
 ```
 
 > 注意：字段名是 `subdomain`（单数），不是 `subdomains`。`qrc:/` 路径需要将 JSON 加入 `.qrc` 资源文件。
+
+---
+
+## 十一、手动摇杆 + 高频 API 经验
+
+### 11.1 摇杆 → 速度映射
+
+```qml
+// 摇杆输出 –1~1: joyX(左右), joyY(上下)
+// 映射到机器人速度:
+var linearSpeed  = Math.abs(joyY) * maxLinear * sign(joyY)  // m/s
+var angularSpeed = joyX * maxAngular                         // rad/s
+var slipAngle    = joyX * 1.0                                // rad
+robotAPI.startMove(linearSpeed, slipAngle, angularSpeed)
+```
+
+### 11.2 高频循环发送（>10Hz）
+
+机器人移动指令需要持续发送。用 `QTimer` 80ms 间隔 (~12.5Hz)：
+
+```cpp
+void RobotAPI::startMove(double ls, double sa, double as) {
+    // 存储参数，定时器循环发送
+    m_linearSpeed = ls; m_slipAngle = sa; m_angularSpeed = as;
+    if (!m_moveTimer) {
+        m_moveTimer = new QTimer(this);
+        m_moveTimer->setInterval(80);  // 12.5Hz
+        connect(m_moveTimer, &QTimer::timeout, this, [this]() {
+            // 构造 JSON body 并 POST
+            QJsonObject body, speed;
+            speed["linearSpeed"] = m_linearSpeed;
+            speed["slip_angle"] = m_slipAngle;
+            speed["angularSpeed"] = m_angularSpeed;
+            body["speed"] = speed;
+            // POST to /cmd/robot_move ...
+        });
+    }
+    m_moveTimer->start();
+}
+```
+
+### 11.3 安全开关模式
+
+摇杆控制必须包含**启用/禁用开关**：
+
+- 禁用时：摇杆灰化不可操作，MouseArea `enabled: false`
+- 启用时：松开摇杆自动发送零速停止，防止机器人失控
+- 限幅滑块：线速度 (0.1~2.0 m/s) / 角速度 (0.1~3.14 rad/s) 可调上限
+
+### 11.4 指令速度 vs 实际速度
+
+摇杆页面同时显示两个速度：
+- **指令速度**（🎮）= 摇杆位置 × 限幅值 — 预期值
+- **实际速度**（▸/↻）= `robotAPI.linearVelX` / `angularVelZ` — API 返回值
+
+两者对比可判断机器人是否按预期响应。
