@@ -1,0 +1,37 @@
+Performing C++ SOURCE FILE Test CMAKE_HAVE_LIBC_PTHREAD failed with the following output:
+Change Dir: /home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/CMakeTmp
+
+Run Build Command(s):/usr/bin/gmake -f Makefile cmTC_f1791/fast && /usr/bin/gmake  -f CMakeFiles/cmTC_f1791.dir/build.make CMakeFiles/cmTC_f1791.dir/build
+gmake[1]: 进入目录“/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/CMakeTmp”
+Building CXX object CMakeFiles/cmTC_f1791.dir/src.cxx.o
+/home/cedar/Android/Sdk/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android35 --sysroot=/home/cedar/Android/Sdk/ndk/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/sysroot -DCMAKE_HAVE_LIBC_PTHREAD  -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security    -fPIE -std=gnu++17 -MD -MT CMakeFiles/cmTC_f1791.dir/src.cxx.o -MF CMakeFiles/cmTC_f1791.dir/src.cxx.o.d -o CMakeFiles/cmTC_f1791.dir/src.cxx.o -c /home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/CMakeTmp/src.cxx
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/CMakeTmp/src.cxx:13:3: error: use of undeclared identifier 'pthread_cancel'
+   13 |   pthread_cancel(thread);
+      |   ^
+1 error generated.
+gmake[1]: *** [CMakeFiles/cmTC_f1791.dir/build.make:79：CMakeFiles/cmTC_f1791.dir/src.cxx.o] 错误 1
+gmake[1]: 离开目录“/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/CMakeTmp”
+gmake: *** [Makefile:127：cmTC_f1791/fast] 错误 2
+
+
+Source file was:
+#include <pthread.h>
+
+static void* test_func(void* data)
+{
+  return data;
+}
+
+int main(void)
+{
+  pthread_t thread;
+  pthread_create(&thread, NULL, test_func, NULL);
+  pthread_detach(thread);
+  pthread_cancel(thread);
+  pthread_join(thread, NULL);
+  pthread_atfork(NULL, NULL, NULL);
+  pthread_exit(NULL);
+
+  return 0;
+}
+

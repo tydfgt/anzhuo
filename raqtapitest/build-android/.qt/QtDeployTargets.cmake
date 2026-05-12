@@ -1,0 +1,2 @@
+set(__QT_DEPLOY_TARGET_ptz_controller_FILE /home/cedar/anzhuo/raqtapitest/build-android/libptz_controller_arm64-v8a.so)
+set(__QT_DEPLOY_TARGET_ptz_controller_TYPE MODULE_LIBRARY)

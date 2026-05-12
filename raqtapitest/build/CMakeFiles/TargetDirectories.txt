@@ -1,0 +1,4 @@
+/home/cedar/anzhuo/raqtapitest/build/CMakeFiles/ptz_controller.dir
+/home/cedar/anzhuo/raqtapitest/build/CMakeFiles/edit_cache.dir
+/home/cedar/anzhuo/raqtapitest/build/CMakeFiles/rebuild_cache.dir
+/home/cedar/anzhuo/raqtapitest/build/CMakeFiles/ptz_controller_autogen.dir

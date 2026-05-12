@@ -1,0 +1,16 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qml/main.qml</file>
+        <file>qml/MapView.qml</file>
+        <file>qml/CyberButton.qml</file>
+        <file>qml/InfoCard.qml</file>
+        <file>qml/DPadButton.qml</file>
+        <file>qml/MapInfoCard.qml</file>
+        <file>qml/DeviceStatus.qml</file>
+        <file>qml/SectionTitle.qml</file>
+        <file>qml/StatusCard.qml</file>
+        <file>qml/SensorCard.qml</file>
+        <file>qml/RobotMap.qml</file>
+        <file>qml/MappingPage.qml</file>
+    </qresource>
+</RCC>

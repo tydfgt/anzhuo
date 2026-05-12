@@ -1,0 +1,2 @@
+set(__QT_DEPLOY_TARGET_ptz_controller_FILE /home/cedar/anzhuo/raqtapitest/build/ptz_controller)
+set(__QT_DEPLOY_TARGET_ptz_controller_TYPE EXECUTABLE)

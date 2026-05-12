@@ -1,0 +1,14 @@
+com.ptz.controller-core-runtime-2.2.0-0 /home/cedar/.gradle/caches/8.10/transforms/0774a73e07fe323e3053c89d9103d035/transformed/core-runtime-2.2.0/res
+com.ptz.controller-startup-runtime-1.1.1-1 /home/cedar/.gradle/caches/8.10/transforms/26300d1c264579565bc9ddfa479a40a7/transformed/startup-runtime-1.1.1/res
+com.ptz.controller-lifecycle-runtime-2.6.2-2 /home/cedar/.gradle/caches/8.10/transforms/29bdcdf22695965faeb1e4f61a5fe18c/transformed/lifecycle-runtime-2.6.2/res
+com.ptz.controller-core-1.13.1-3 /home/cedar/.gradle/caches/8.10/transforms/614f50bb2b90647a5f75820a3da4b2e4/transformed/core-1.13.1/res
+com.ptz.controller-profileinstaller-1.3.0-4 /home/cedar/.gradle/caches/8.10/transforms/acbc698e3f0c16775281193bdfceb4d0/transformed/profileinstaller-1.3.0/res
+com.ptz.controller-annotation-experimental-1.4.0-5 /home/cedar/.gradle/caches/8.10/transforms/c82b2e770b0cc7a7960b8886c0792a59/transformed/annotation-experimental-1.4.0/res
+com.ptz.controller-java-6 /home/cedar/Qt/6.8.3/android_arm64_v8a/src/android/java/res
+com.ptz.controller-pngs-7 /home/cedar/anzhuo/raqtapitest/build-android/android-build/build/generated/res/pngs/debug
+com.ptz.controller-resValues-8 /home/cedar/anzhuo/raqtapitest/build-android/android-build/build/generated/res/resValues/debug
+com.ptz.controller-packageDebugResources-9 /home/cedar/anzhuo/raqtapitest/build-android/android-build/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.ptz.controller-packageDebugResources-10 /home/cedar/anzhuo/raqtapitest/build-android/android-build/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.ptz.controller-debug-11 /home/cedar/anzhuo/raqtapitest/build-android/android-build/build/intermediates/merged_res/debug/mergeDebugResources
+com.ptz.controller-android-build-12 /home/cedar/anzhuo/raqtapitest/build-android/android-build/res
+com.ptz.controller-debug-13 /home/cedar/anzhuo/raqtapitest/build-android/android-build/src/debug/res

@@ -1,0 +1,13 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^which qmake qmake6 cmake g\\+\\+ 2>/dev/null; echo \"---\"; qmake6 --version 2>/dev/null \\|\\| qmake --version 2>/dev/null; echo \"---\"; ls /usr/lib/x86_64-linux-gnu/qt6/ 2>/dev/null \\|\\| ls /usr/lib/qt6/ 2>/dev/null \\|\\| ls /opt/Qt/ 2>/dev/null$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^echo \"=== Android SDK ===\"; ls \\$ANDROID_SDK_ROOT 2>/dev/null \\|\\| ls \\$ANDROID_HOME 2>/dev/null \\|\\| ls ~/Android/Sdk 2>/dev/null \\|\\| echo \"no ANDROID SDK found\"; echo \"=== NDK ===\"; ls \\$ANDROID_NDK_ROOT 2>/dev/null \\|\\| ls ~/Android/Sdk/ndk 2>/dev/null \\|\\| echo \"no NDK found\"; echo \"=== JDK ===\"; java -version 2>&1 \\|\\| echo \"no java\"; echo \"=== GRADLE ===\"; which gradle 2>/dev/null; echo \"=== ADB ===\"; which adb 2>/dev/null; adb devices 2>/dev/null$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    },
+    "java.configuration.updateBuildConfiguration": "disabled"
+}

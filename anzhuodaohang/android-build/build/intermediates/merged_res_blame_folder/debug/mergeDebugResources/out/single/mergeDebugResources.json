@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "com.agv.navigator-debug-11:/xml_qtprovider_paths.xml.flat",
+        "source": "com.agv.navigator-android-build-12:/xml/qtprovider_paths.xml"
+    },
+    {
+        "merged": "com.agv.navigator-debug-11:/drawable_icon.xml.flat",
+        "source": "com.agv.navigator-android-build-12:/drawable/icon.xml"
+    }
+]

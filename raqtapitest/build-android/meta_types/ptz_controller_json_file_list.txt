@@ -1,0 +1,2 @@
+/home/cedar/anzhuo/raqtapitest/build-android/ptz_controller_autogen/include/../EWIEGA46WW/moc_apiclient.cpp.json
+/home/cedar/anzhuo/raqtapitest/build-android/ptz_controller_autogen/include/../EWIEGA46WW/moc_mainwindow.cpp.json

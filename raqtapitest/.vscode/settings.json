@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^export ANDROID_NDK_ROOT=/home/cedar/Android/Sdk/ndk/25\\.2\\.9519653 && export ANDROID_SDK_ROOT=/home/cedar/Android/Sdk && cd /home/cedar/anzhuo/raqtapitest && mkdir -p build-android && cd build-android && /home/cedar/Qt/6\\.8\\.3/android_arm64_v8a/bin/qt-cmake \\.\\. -DCMAKE_BUILD_TYPE=Release 2>&1$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

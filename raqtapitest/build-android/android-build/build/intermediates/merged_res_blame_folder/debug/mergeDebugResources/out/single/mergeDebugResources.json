@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "com.ptz.controller-debug-11:/xml_qtprovider_paths.xml.flat",
+        "source": "com.ptz.controller-android-build-12:/xml/qtprovider_paths.xml"
+    }
+]

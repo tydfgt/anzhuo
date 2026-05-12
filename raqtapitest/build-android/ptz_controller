@@ -1,0 +1,8 @@
+#!/bin/sh
+
+/home/cedar/Qt/6.8.3/gcc_64/libexec/qt-android-runner.py \
+    --adb "/home/cedar/Android/Sdk/platform-tools/adb" \
+    --build-path "/home/cedar/anzhuo/raqtapitest/build-android/android-build" \
+    --apk "/home/cedar/anzhuo/raqtapitest/build-android/android-build/ptz_controller.apk" \
+    $@
+

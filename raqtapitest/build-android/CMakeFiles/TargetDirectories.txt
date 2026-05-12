@@ -1,0 +1,17 @@
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/apk.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/aab.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/aar.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_other_files.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_copy_apk_dependencies.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/_qt_internal_apk_dependencies.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/apk_all.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/qt_internal_plugins.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_prepare_apk_dir.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_make_apk.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_make_aar.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_make_aab.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_automoc_json_extraction.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/edit_cache.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/rebuild_cache.dir
+/home/cedar/anzhuo/raqtapitest/build-android/CMakeFiles/ptz_controller_autogen.dir

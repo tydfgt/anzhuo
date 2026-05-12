@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<RCC>
+    <qresource prefix="/">
+        <file alias="qml/main.qml">qml/main.qml</file>
+        <file alias="qml/MapView.qml">qml/MapView.qml</file>
+        <file alias="qml/CyberButton.qml">qml/CyberButton.qml</file>
+        <file alias="qml/InfoCard.qml">qml/InfoCard.qml</file>
+        <file alias="qml/DPadButton.qml">qml/DPadButton.qml</file>
+        <file alias="qml/MapInfoCard.qml">qml/MapInfoCard.qml</file>
+        <file alias="qml/DeviceStatus.qml">qml/DeviceStatus.qml</file>
+        <file alias="qml/SectionTitle.qml">qml/SectionTitle.qml</file>
+        <file alias="qml/StatusCard.qml">qml/StatusCard.qml</file>
+        <file alias="qml/SensorCard.qml">qml/SensorCard.qml</file>
+        <file alias="qml/RobotMap.qml">qml/RobotMap.qml</file>
+        <file alias="qml/MappingPage.qml">qml/MappingPage.qml</file>
+    </qresource>
+</RCC>
