@@ -111,6 +111,8 @@ public:
     QString mapImageUrl() const { return m_mapImageUrl; }
     QVariantList mapList() const { return m_mapList; }
     QString useMap() const { return m_useMap; }
+    QString mapEditorImageUrl() const { return m_mapEditorImageUrl; }
+    QString obstacleData() const { return m_obstacleData; }
 
     Q_INVOKABLE void login(const QString &userCode = "admin", const QString &password = "admin123");
     Q_INVOKABLE void logout();
@@ -127,7 +129,17 @@ public:
     Q_INVOKABLE void fetchMapPng(const QString &mapName);
     Q_INVOKABLE void fetchSingleMapInfo(const QString &mapName);
     Q_INVOKABLE void fetchUseMap();
+    Q_INVOKABLE void switchMap(const QString &mapName);
     Q_INVOKABLE void deleteMap(const QString &mapName);
+
+    // Obstacle & Map Edit API
+    Q_INVOKABLE void getObstacle(const QString &mapName);
+    Q_INVOKABLE void setObstacle(const QString &mapName, const QString &json);
+    Q_INVOKABLE void editMap(const QString &mapName, const QString &json);
+
+    // Map editor image
+    Q_PROPERTY(QString mapEditorImageUrl READ mapEditorImageUrl NOTIFY mapEditorImageUrlChanged)
+    Q_PROPERTY(QString obstacleData READ obstacleData NOTIFY obstacleDataChanged)
 
 signals:
     void connectedChanged();
@@ -143,6 +155,8 @@ signals:
     void mapImageUrlChanged();
     void mapListUpdated();
     void useMapChanged();
+    void obstacleDataChanged();
+    void mapEditorImageUrlChanged();
     void mapImageReady(const QString &path);
     void commandResult(const QString &cmd, bool success, const QString &msg);
 
@@ -197,6 +211,8 @@ private:
     QString m_mapImageUrl;
     QVariantList m_mapList;
     QString m_useMap;
+    QString m_mapEditorImageUrl;
+    QString m_obstacleData;
     QTimer *m_mapImageTimer = nullptr;
 
     void setError(const QString &err);

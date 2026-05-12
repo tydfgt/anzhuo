@@ -89,6 +89,13 @@ namespace _qml_MappingPage_qml {
         reinterpret_cast<const QV4::CompiledData::Unit*>(&qmlData), &aotBuiltFunctions[0], nullptr
     };
 }
+namespace _qml_MapEditor_qml { 
+    extern const unsigned char qmlData[];
+    extern const QQmlPrivate::AOTCompiledFunction aotBuiltFunctions[];
+    const QQmlPrivate::CachedQmlUnit unit = {
+        reinterpret_cast<const QV4::CompiledData::Unit*>(&qmlData), &aotBuiltFunctions[0], nullptr
+    };
+}
 
 }
 namespace {
@@ -115,6 +122,7 @@ Registry::Registry() {
     resourcePathToCachedUnit.insert(QStringLiteral("/qml/SensorCard.qml"), &QmlCacheGeneratedCode::_qml_SensorCard_qml::unit);
     resourcePathToCachedUnit.insert(QStringLiteral("/qml/RobotMap.qml"), &QmlCacheGeneratedCode::_qml_RobotMap_qml::unit);
     resourcePathToCachedUnit.insert(QStringLiteral("/qml/MappingPage.qml"), &QmlCacheGeneratedCode::_qml_MappingPage_qml::unit);
+    resourcePathToCachedUnit.insert(QStringLiteral("/qml/MapEditor.qml"), &QmlCacheGeneratedCode::_qml_MapEditor_qml::unit);
     QQmlPrivate::RegisterQmlUnitCacheHook registration;
     registration.structVersion = 0;
     registration.lookupCachedQmlUnit = &lookupCachedUnit;

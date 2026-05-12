@@ -59,6 +59,7 @@ SOURCES       = src/main.cpp \
 		src/robotapi.cpp qml_MapInfoCard_qml.cpp \
 		qml_SectionTitle_qml.cpp \
 		qml_StatusCard_qml.cpp \
+		qml_MapEditor_qml.cpp \
 		qml_DPadButton_qml.cpp \
 		qml_MappingPage_qml.cpp \
 		qml_CyberButton_qml.cpp \
@@ -82,6 +83,7 @@ OBJECTS       = main.o \
 		qml_MapInfoCard_qml.o \
 		qml_SectionTitle_qml.o \
 		qml_StatusCard_qml.o \
+		qml_MapEditor_qml.o \
 		qml_DPadButton_qml.o \
 		qml_MappingPage_qml.o \
 		qml_CyberButton_qml.o \
@@ -1176,7 +1178,7 @@ dist: distdir FORCE
 distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
-	$(COPY_FILE) --parents qml/MapInfoCard.qml qml/SectionTitle.qml qml/StatusCard.qml qml/DPadButton.qml qml/MappingPage.qml qml/CyberButton.qml qml/SensorCard.qml qml/RobotMap.qml qml/DeviceStatus.qml qml/MapView.qml qml/InfoCard.qml qml/main.qml $(DISTDIR)/
+	$(COPY_FILE) --parents qml/MapInfoCard.qml qml/SectionTitle.qml qml/StatusCard.qml qml/MapEditor.qml qml/DPadButton.qml qml/MappingPage.qml qml/CyberButton.qml qml/SensorCard.qml qml/RobotMap.qml qml/DeviceStatus.qml qml/MapView.qml qml/InfoCard.qml qml/main.qml $(DISTDIR)/
 	$(COPY_FILE) --parents resources.qrc $(DISTDIR)/
 	$(COPY_FILE) --parents resources_qmlcache.qrc $(DISTDIR)/
 	$(COPY_FILE) --parents ../../Qt/6.8.3/android_arm64_v8a/mkspecs/features/data/dummy.cpp $(DISTDIR)/
@@ -1214,9 +1216,9 @@ check: first
 
 benchmark: first
 
-compiler_qmlcache_make_all: qml_MapInfoCard_qml.cpp qml_SectionTitle_qml.cpp qml_StatusCard_qml.cpp qml_DPadButton_qml.cpp qml_MappingPage_qml.cpp qml_CyberButton_qml.cpp qml_SensorCard_qml.cpp qml_RobotMap_qml.cpp qml_DeviceStatus_qml.cpp qml_MapView_qml.cpp qml_InfoCard_qml.cpp qml_main_qml.cpp
+compiler_qmlcache_make_all: qml_MapInfoCard_qml.cpp qml_SectionTitle_qml.cpp qml_StatusCard_qml.cpp qml_MapEditor_qml.cpp qml_DPadButton_qml.cpp qml_MappingPage_qml.cpp qml_CyberButton_qml.cpp qml_SensorCard_qml.cpp qml_RobotMap_qml.cpp qml_DeviceStatus_qml.cpp qml_MapView_qml.cpp qml_InfoCard_qml.cpp qml_main_qml.cpp
 compiler_qmlcache_clean:
-	-$(DEL_FILE) qml_MapInfoCard_qml.cpp qml_SectionTitle_qml.cpp qml_StatusCard_qml.cpp qml_DPadButton_qml.cpp qml_MappingPage_qml.cpp qml_CyberButton_qml.cpp qml_SensorCard_qml.cpp qml_RobotMap_qml.cpp qml_DeviceStatus_qml.cpp qml_MapView_qml.cpp qml_InfoCard_qml.cpp qml_main_qml.cpp
+	-$(DEL_FILE) qml_MapInfoCard_qml.cpp qml_SectionTitle_qml.cpp qml_StatusCard_qml.cpp qml_MapEditor_qml.cpp qml_DPadButton_qml.cpp qml_MappingPage_qml.cpp qml_CyberButton_qml.cpp qml_SensorCard_qml.cpp qml_RobotMap_qml.cpp qml_DeviceStatus_qml.cpp qml_MapView_qml.cpp qml_InfoCard_qml.cpp qml_main_qml.cpp
 qml_MapInfoCard_qml.cpp: qml/MapInfoCard.qml \
 		../../Qt/6.8.3/gcc_64/libexec/qmlcachegen
 	/home/cedar/Qt/6.8.3/gcc_64/libexec/qmlcachegen --resource=/home/cedar/anzhuo/anzhuodaohang/resources.qrc -o qml_MapInfoCard_qml.cpp qml/MapInfoCard.qml
@@ -1228,6 +1230,10 @@ qml_SectionTitle_qml.cpp: qml/SectionTitle.qml \
 qml_StatusCard_qml.cpp: qml/StatusCard.qml \
 		../../Qt/6.8.3/gcc_64/libexec/qmlcachegen
 	/home/cedar/Qt/6.8.3/gcc_64/libexec/qmlcachegen --resource=/home/cedar/anzhuo/anzhuodaohang/resources.qrc -o qml_StatusCard_qml.cpp qml/StatusCard.qml
+
+qml_MapEditor_qml.cpp: qml/MapEditor.qml \
+		../../Qt/6.8.3/gcc_64/libexec/qmlcachegen
+	/home/cedar/Qt/6.8.3/gcc_64/libexec/qmlcachegen --resource=/home/cedar/anzhuo/anzhuodaohang/resources.qrc -o qml_MapEditor_qml.cpp qml/MapEditor.qml
 
 qml_DPadButton_qml.cpp: qml/DPadButton.qml \
 		../../Qt/6.8.3/gcc_64/libexec/qmlcachegen
@@ -1279,6 +1285,7 @@ qrc_resources_qmlcache.cpp: resources_qmlcache.qrc \
 		qml/MapInfoCard.qml \
 		qml/SectionTitle.qml \
 		qml/StatusCard.qml \
+		qml/MapEditor.qml \
 		qml/DPadButton.qml \
 		qml/MappingPage.qml \
 		qml/CyberButton.qml \
@@ -2641,6 +2648,9 @@ qml_SectionTitle_qml.o: qml_SectionTitle_qml.cpp
 
 qml_StatusCard_qml.o: qml_StatusCard_qml.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o qml_StatusCard_qml.o qml_StatusCard_qml.cpp
+
+qml_MapEditor_qml.o: qml_MapEditor_qml.cpp 
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o qml_MapEditor_qml.o qml_MapEditor_qml.cpp
 
 qml_DPadButton_qml.o: qml_DPadButton_qml.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o qml_DPadButton_qml.o qml_DPadButton_qml.cpp

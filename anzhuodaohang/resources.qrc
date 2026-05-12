@@ -12,5 +12,6 @@
         <file>qml/SensorCard.qml</file>
         <file>qml/RobotMap.qml</file>
         <file>qml/MappingPage.qml</file>
+        <file>qml/MapEditor.qml</file>
     </qresource>
 </RCC>

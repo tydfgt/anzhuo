@@ -325,6 +325,14 @@ ApplicationWindow {
                 anchors.fill: parent
             }
         }
+
+        // ===== Page 5: Map Editor =====
+        Page {
+            background: Rectangle { color: "#0a0e1a" }
+            MapEditor {
+                anchors.fill: parent
+            }
+        }
     }
 
     footer: TabBar {
@@ -333,26 +341,12 @@ ApplicationWindow {
         Material.accent: Material.Cyan
         currentIndex: swipeView.currentIndex
 
-        TabButton {
-            text: "⊕ 卫图"
-            font.pixelSize: 13
-        }
-        TabButton {
-            text: "◎ 栅图"
-            font.pixelSize: 13
-        }
-        TabButton {
-            text: "⊕ 导航"
-            font.pixelSize: 13
-        }
-        TabButton {
-            text: "◈ 设备"
-            font.pixelSize: 13
-        }
-        TabButton {
-            text: "◉ 建图"
-            font.pixelSize: 13
-        }
+        TabButton { text: "⊕ 卫图"; font.pixelSize: 11 }
+        TabButton { text: "◎ 栅图"; font.pixelSize: 11 }
+        TabButton { text: "⊕ 导航"; font.pixelSize: 11 }
+        TabButton { text: "◈ 设备"; font.pixelSize: 11 }
+        TabButton { text: "◉ 建图"; font.pixelSize: 11 }
+        TabButton { text: "◇ 编辑"; font.pixelSize: 11 }
     }
 
     // Connection dialog on first show

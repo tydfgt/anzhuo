@@ -476,3 +476,92 @@ void RobotAPI::deleteMap(const QString &mapName)
         if (ok) fetchMapList();
     });
 }
+
+// ── Switch map (POST use_map?map_name=...) ──
+void RobotAPI::switchMap(const QString &mapName)
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/use_map?map_name=" + QUrl::toPercentEncoding(mapName));
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, mapName]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false; QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else { msg = reply->errorString(); }
+        if (ok) { m_useMap = mapName; emit useMapChanged(); }
+        emit commandResult("switchMap", ok, msg);
+    });
+}
+
+// ── Get obstacle data (GET /obstacle?map_name=...) ──
+void RobotAPI::getObstacle(const QString &mapName)
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/obstacle?map_name=" + QUrl::toPercentEncoding(mapName));
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        QByteArray data = reply->readAll();
+        if (data.isEmpty()) return;
+        m_obstacleData = QString::fromUtf8(data);
+        emit obstacleDataChanged();
+    });
+}
+
+// ── Set obstacle data (POST /obstacle?map_name=...) ──
+void RobotAPI::setObstacle(const QString &mapName, const QString &json)
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/obstacle?map_name=" + QUrl::toPercentEncoding(mapName));
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QNetworkReply *reply = m_net->post(req, json.toUtf8());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false; QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else { msg = reply->errorString(); }
+        emit commandResult("setObstacle", ok, msg);
+    });
+}
+
+// ── Edit map (POST /cmd/edit_map?map_name=...) ──
+void RobotAPI::editMap(const QString &mapName, const QString &json)
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/edit_map?map_name=" + QUrl::toPercentEncoding(mapName));
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QNetworkReply *reply = m_net->post(req, json.toUtf8());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false; QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else { msg = reply->errorString(); }
+        emit commandResult("editMap", ok, msg);
+    });
+}

@@ -13,5 +13,6 @@
         <file alias="qml/SensorCard.qml">qml/SensorCard.qml</file>
         <file alias="qml/RobotMap.qml">qml/RobotMap.qml</file>
         <file alias="qml/MappingPage.qml">qml/MappingPage.qml</file>
+        <file alias="qml/MapEditor.qml">qml/MapEditor.qml</file>
     </qresource>
 </RCC>
