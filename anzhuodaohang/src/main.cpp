@@ -7,12 +7,16 @@
 #include "src/agvcontroller.h"
 #include "src/navigationengine.h"
 #include "src/robotapi.h"
+#include "src/piapi.h"
+#include "src/mjpegstreamer.h"
+#include "src/mjpegvideoitem.h"
+#include "src/audiostreamer.h"
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setOrganizationName("AGVNav");
-    app.setApplicationName("AGV Navigator");
+    app.setApplicationName("粤水电履带机器人");
 
     QQuickStyle::setStyle("Material");
 
@@ -20,6 +24,9 @@ int main(int argc, char *argv[])
     AGVController agvController;
     NavigationEngine navEngine;
     RobotAPI robotAPI;
+    PiAPI piAPI;
+    MjpegStreamer mjpegStreamer;
+    AudioStreamer audioStreamer;
 
     QObject::connect(&navEngine, &NavigationEngine::pathGenerated,
                      &agvController, &AGVController::onPathReceived);
@@ -38,10 +45,15 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
 
+    qmlRegisterType<MjpegVideoItem>("AGVNav", 1, 0, "MjpegVideoItem");
+
     engine.rootContext()->setContextProperty("mapModel", &mapModel);
     engine.rootContext()->setContextProperty("agvController", &agvController);
     engine.rootContext()->setContextProperty("navEngine", &navEngine);
     engine.rootContext()->setContextProperty("robotAPI", &robotAPI);
+    engine.rootContext()->setContextProperty("piAPI", &piAPI);
+    engine.rootContext()->setContextProperty("mjpegStreamer", &mjpegStreamer);
+    engine.rootContext()->setContextProperty("audioStreamer", &audioStreamer);
 
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));
 

@@ -1,0 +1,31 @@
+# Build outputs
+*.o
+*.so
+moc_*.cpp
+moc_*.h
+qml_*_qml.cpp
+qml_*_qml.h
+qmlcache_loader.cpp
+qrc_*.cpp
+resources_qmlcache.qrc
+Makefile
+.objectScripts
+
+# Android build
+android-build/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# Temp files
+*.tmp
+*.log
+file.png

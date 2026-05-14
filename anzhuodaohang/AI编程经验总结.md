@@ -1,7 +1,7 @@
 # AGV 导航项目 — AI 协作编程经验总结
 
-> 项目：Qt6 QML Android 应用，连接机器人 HTTP API，实现建图/导航/GPS定位
-> 日期：2026-05-12
+> 项目：Qt6 QML Android 应用，连接机器人 HTTP API + 树莓派控制中心，实现建图/导航/任务链/视频/喊话
+> 日期：2026-05-14
 
 ---
 
@@ -396,3 +396,249 @@ void RobotAPI::startMove(double ls, double sa, double as) {
 - **实际速度**（▸/↻）= `robotAPI.linearVelX` / `angularVelZ` — API 返回值
 
 两者对比可判断机器人是否按预期响应。
+
+---
+
+## 十二、MJPEG 视频流 + QQuickPaintedItem
+
+### 12.1 data: URI 方式闪烁严重
+
+**❌ 方案1**：QML `Image { source: "data:image/jpeg;base64,..." }` — 每帧更新 data: URI 导致 QML Image 不断销毁/重建，闪烁严重。
+
+**❌ 方案2**：双缓冲 Image（两个 Image 交替 visible）— 更严重，两帧交替反而更闪。
+
+**✅ 方案3**：`QQuickPaintedItem` + QPainter 直接绘制 QImage — 彻底解决闪烁。
+
+```cpp
+class MjpegVideoItem : public QQuickPaintedItem {
+    Q_OBJECT
+    Q_PROPERTY(MjpegStreamer* streamer READ streamer WRITE setStreamer)
+public:
+    void paint(QPainter *painter) override {
+        if (!m_streamer) return;
+        QImage frame = m_streamer->lastFrame();
+        if (frame.isNull()) return;
+        // 居中等比绘制
+        QRectF target = ...; // 计算居中区域
+        painter->drawImage(target, frame);
+    }
+};
+```
+
+QML 注册：
+```cpp
+qmlRegisterType<MjpegVideoItem>("AGVNav", 1, 0, "MjpegVideoItem");
+```
+
+### 12.2 JPEG 分帧算法
+
+MJPEG 流是连续的 `--boundary\r\n` 分隔的 JPEG 帧。最可靠的方式是直接找 JPEG 标记：
+
+```cpp
+void MjpegStreamer::parseFrame() {
+    // 找 JPEG 起始标记 0xFF 0xD8
+    int start = m_buffer.indexOf("\xFF\xD8");
+    if (start < 0) { m_buffer.clear(); return; }
+    // 找 JPEG 结束标记 0xFF 0xD9
+    int end = m_buffer.indexOf("\xFF\xD9", start + 2);
+    if (end < 0) return; // 帧不完整，等更多数据
+
+    QByteArray jpeg = m_buffer.mid(start, end - start + 2);
+    m_buffer.remove(0, end + 2);
+
+    QImage frame;
+    frame.loadFromData(jpeg, "JPEG");
+    if (!frame.isNull()) {
+        m_lastFrame = frame;
+        emit frameReady();
+    }
+}
+```
+
+### 12.3 二次进入视频画面卡住
+
+**问题**：首次进入编辑模式视频正常，退出后再次进入画面卡住。
+
+**原因**：`mjpegStreamer.start()` 放在 `Component.onCompleted` 中，只执行一次。
+
+**解决**：放在 `onModeChanged` 中，每次进入编辑/执行模式时重新启动：
+
+```qml
+onModeChanged: {
+    if (mode === "edit") {
+        mjpegStreamer.start()
+    } else {
+        mjpegStreamer.stop()
+    }
+}
+```
+
+### 12.4 MjpegStreamer 前向声明问题
+
+**❌** `class MjpegStreamer;` 前向声明 → `is_complete<MjpegStreamer>` static_assert 编译错误。
+
+**✅** 改为 `#include "src/mjpegstreamer.h"` 完整头文件。
+
+---
+
+## 十三、任务链系统踩坑
+
+### 13.1 相机预置点方案
+
+**问题**：到达导航点后，相机不移动到记录时的位置。
+
+**原因**：只记录了 pan/tilt/zoom 数值，没有实际调用 API 让相机转到该位置。直接设 PTZ 原始值需要多步，不可靠。
+
+**解决**：记录时保存预置点，执行时调用预置点：
+
+```javascript
+// 记录时
+var presetIdx = taskItems.length + 1  // 1-based
+piAPI.cameraPresetSet(presetIdx)      // 保存当前位置为预置点
+item.cameraPresetIdx = presetIdx
+
+// 执行时
+piAPI.cameraPresetGoto(item.cameraPresetIdx)  // 一键恢复
+```
+
+### 13.2 灯光/雨刷状态追踪
+
+**问题**：灯光状态没有记录，执行时无法恢复。
+
+**原因**：PiAPI 没有追踪 lightOn/wiperOn 状态。
+
+**解决**：在 `cameraPtz()` 方法中根据 action 更新内部状态：
+
+```cpp
+void PiAPI::cameraPtz(const QString &action) {
+    sendGet(..., [this, action](QJsonObject obj) {
+        if (action == "light_on")  { m_lightOn = true;  emit lightStatusChanged(); }
+        if (action == "light_off") { m_lightOn = false; emit lightStatusChanged(); }
+        if (action == "wiper_on")  { m_wiperOn = true;  emit wiperStatusChanged(); }
+        if (action == "wiper_off") { m_wiperOn = false; emit wiperStatusChanged(); }
+    });
+}
+```
+
+### 13.3 循环任务执行
+
+**问题**：勾选循环后只执行一轮就停止。
+
+**原因**：`executeNextPoint()` 跑完所有点后直接 `executing = false`，没有处理循环。
+
+**解决**：在 QML 端用 `currentLoop` / `totalLoops` 控制循环：
+
+```javascript
+function executeNextPoint() {
+    currentExecIndex++
+    if (currentExecIndex >= taskItems.length) {
+        currentLoop++
+        if (currentLoop < totalLoops) {
+            currentExecIndex = 0  // 重新开始
+        } else {
+            executing = false     // 全部完成
+            return
+        }
+    }
+    // 每个单点任务不传 loop，由 App 端控制整体循环
+    robotAPI.startTaskQueue(false, 1, ...)
+}
+```
+
+### 13.4 任务链持久化
+
+用 QSettings 保存/加载任务链 JSON：
+
+```cpp
+void RobotAPI::saveTaskChain(const QString &json) {
+    QSettings settings("AGVNav", "AGVNav");
+    settings.setValue("taskChainJson", json);
+}
+QString RobotAPI::loadTaskChain() const {
+    QSettings settings("AGVNav", "AGVNav");
+    return settings.value("taskChainJson", "").toString();
+}
+```
+
+### 13.5 ComboBox QJSValue 警告
+
+`robotAPI.mapList` (QVariantList) 直接赋给 ComboBox.model 会产生 QJSValue 警告。转为纯字符串数组：
+
+```javascript
+model: {
+    var names = []
+    for (var i = 0; i < robotAPI.mapList.length; i++) {
+        var d = robotAPI.mapList[i]
+        if (d instanceof Object) names.push(d.map_name || d.name || d.toString())
+        else names.push(String(d))
+    }
+    return names
+}
+```
+
+### 13.6 QJsonArray incomplete type
+
+`#include <QJsonDocument>` 和 `#include <QJsonObject>` 不包含 QJsonArray。需单独添加：
+
+```cpp
+#include <QJsonArray>
+```
+
+---
+
+## 十四、WebSocket PCM 音频流
+
+### 14.1 架构
+
+```
+Android 麦克风 → QAudioSource (44100Hz 16bit mono S16_LE)
+    → AudioStreamer (C++)
+    → QWebSocket binaryMessage → ws://192.168.1.104:5003/ws
+    → 树莓派 ALSA aplay → USB 扬声器
+```
+
+### 14.2 按住喊话交互
+
+使用 `MultiPointTouchArea` 实现按住说话、松开停止：
+
+```qml
+Rectangle {
+    width: 120; height: 120; radius: 60
+    MultiPointTouchArea {
+        onPressed: {
+            piAPI.selectAudioDevice("plughw:3,0")
+            audioStreamer.start()
+        }
+        onReleased: audioStreamer.stop()
+    }
+}
+```
+
+### 14.3 树莓派音频设备选择
+
+喊话前需先调用 `POST /api/audio/device` 选择播放设备，否则 PCM 数据到达后无处播放：
+
+```javascript
+piAPI.selectAudioDevice("plughw:3,0")  // USB 声卡
+```
+
+### 14.4 Android 麦克风权限
+
+AndroidManifest.xml 需声明：
+```xml
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+```
+
+Qt 6.8.3 没有 `QMicrophonePermission` 类。`QAudioSource::start()` 在 Android 上会自动触发系统权限请求弹窗。如果用户拒绝，`start()` 返回 nullptr。
+
+---
+
+## 十五、AGVNav.pro 模块依赖
+
+```
+QT += core gui quick quickcontrols2 widgets network location positioning multimedia websockets
+```
+
+新增模块说明：
+- `multimedia` — QAudioSource 麦克风采集
+- `websockets` — QWebSocket PCM 推送

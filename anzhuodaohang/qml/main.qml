@@ -8,7 +8,7 @@ ApplicationWindow {
     visible: true
     width: 1080
     height: 2160
-    title: "AGV Navigator"
+    title: "粤水电履带机器人"
     Material.theme: Material.Dark
     Material.primary: Material.Cyan
     Material.accent: Material.LightBlue
@@ -62,6 +62,15 @@ ApplicationWindow {
 
             Item { Layout.fillWidth: true }
 
+            // Audio shout button
+            CyberButton {
+                text: "喊话"
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: 56
+                highlighted: audioStreamer.streaming
+                onClicked: shoutDialog.open()
+            }
+
             // GPS coordinates
             Label {
                 text: {
@@ -104,197 +113,19 @@ ApplicationWindow {
             }
         }
 
-        // ===== Page 2: Grid Map View =====
+        // ===== Page 2: Task Chain =====
         Page {
             background: Rectangle { color: "#0a0e1a" }
 
-            ColumnLayout {
+            TaskChainPage {
                 anchors.fill: parent
-                anchors.margins: 12
-                spacing: 8
-
-                // Status bar
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 16
-
-                    InfoCard { label: "位置"; value: agvController.row + "," + agvController.col; icon: "◎" }
-                    InfoCard { label: "航向"; value: agvController.heading.toFixed(0) + "°"; icon: "⊕" }
-                    InfoCard { label: "速度"; value: agvController.speed.toFixed(1) + "m/s"; icon: "▸" }
-                    InfoCard { label: "算法"; value: navEngine.algorithm; icon: "⚡" }
-                }
-
-                // Map grid
-                MapView {
-                    id: mapView
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 300
-                }
-
-                // Map control buttons
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    CyberButton {
-                        text: "加载地图"
-                        Layout.fillWidth: true
-                        onClicked: mapModel.generateDemoMap()
-                    }
-                    CyberButton {
-                        text: "清除"
-                        Layout.fillWidth: true
-                        onClicked: mapModel.clearMap()
-                    }
-                    CyberButton {
-                        text: "设目标点"
-                        Layout.fillWidth: true
-                        highlighted: true
-                        onClicked: mapView.targetMode = !mapView.targetMode
-                        Material.accent: mapView.targetMode ? Material.Orange : Material.Cyan
-                    }
-                }
             }
         }
 
-        // ===== Page 2: Navigation =====
+        // ===== Page 2: Joystick Control =====
         Page {
             background: Rectangle { color: "#0a0e1a" }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 8
-
-                Label {
-                    text: "— 导航控制 —"
-                    color: "#00e5ff"
-                    font.pixelSize: 16
-                    font.letterSpacing: 3
-                    Layout.alignment: Qt.AlignHCenter
-                }
-
-                // Target info
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 60
-                    color: "#111827"
-                    radius: 8
-                    border.color: "#1e3a5f"
-                    border.width: 1
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-
-                        Label {
-                            text: "目标点"
-                            color: "#607d8b"
-                            font.pixelSize: 13
-                        }
-                        Label {
-                            text: "(" + navEngine.targetRow + ", " + navEngine.targetCol + ")"
-                            color: "#00e5ff"
-                            font.pixelSize: 18
-                            font.bold: true
-                            font.family: "monospace"
-                        }
-                        Item { Layout.fillWidth: true }
-                        Rectangle {
-                            width: 12; height: 12; radius: 6
-                            color: navEngine.navigating ? "#00ff88" : "#455a64"
-                            SequentialAnimation on opacity {
-                                running: navEngine.navigating
-                                loops: Animation.Infinite
-                                NumberAnimation { to: 0.2; duration: 500 }
-                                NumberAnimation { to: 1.0; duration: 500 }
-                            }
-                        }
-                        Label {
-                            text: navEngine.navigating ? "导航中" : "待命"
-                            color: navEngine.navigating ? "#00ff88" : "#607d8b"
-                            font.pixelSize: 13
-                        }
-                    }
-                }
-
-                // Algorithm selector
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Label { text: "算法:"; color: "#607d8b"; font.pixelSize: 13 }
-                    CyberButton {
-                        text: "A*"
-                        highlighted: navEngine.algorithm === "A*"
-                        onClicked: navEngine.setAlgorithm("A*")
-                    }
-                    CyberButton {
-                        text: "BFS"
-                        highlighted: navEngine.algorithm === "BFS"
-                        onClicked: navEngine.setAlgorithm("BFS")
-                    }
-                }
-
-                // D-pad control
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 260
-
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: 3
-                        spacing: 8
-
-                        Item { width: 80; height: 80 }
-                        DPadButton { text: "▲"; onClicked: agvController.moveForward() }
-                        Item { width: 80; height: 80 }
-
-                        DPadButton { text: "◄"; onClicked: agvController.turnLeft() }
-                        DPadButton {
-                            text: "■"
-                            Material.background: Material.Red
-                            onClicked: agvController.emergencyStop()
-                        }
-                        DPadButton { text: "►"; onClicked: agvController.turnRight() }
-
-                        Item { width: 80; height: 80 }
-                        DPadButton { text: "▼"; onClicked: agvController.moveBackward() }
-                        Item { width: 80; height: 80 }
-                    }
-                }
-
-                // Start/Stop nav
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    CyberButton {
-                        text: "开始导航"
-                        Layout.fillWidth: true
-                        highlighted: true
-                        enabled: !navEngine.navigating && navEngine.targetRow >= 0
-                        onClicked: {
-                            var grid = [];
-                            for (var i = 0; i < mapModel.rowCount(); i++)
-                                grid.push(mapModel.data(mapModel.index(i), 257));
-                            navEngine.startNavigation(grid, mapModel.rows, mapModel.cols,
-                                                       agvController.row, agvController.col);
-                        }
-                    }
-                    CyberButton {
-                        text: "停止"
-                        Layout.fillWidth: true
-                        enabled: navEngine.navigating
-                        onClicked: {
-                            navEngine.stopNavigation();
-                            agvController.emergencyStop();
-                        }
-                    }
-                }
-            }
+            JoystickControl { anchors.fill: parent }
         }
 
         // ===== Page 3: Device Status =====
@@ -342,8 +173,8 @@ ApplicationWindow {
         currentIndex: swipeView.currentIndex
 
         TabButton { text: "⊕ 卫图"; font.pixelSize: 11 }
-        TabButton { text: "◎ 栅图"; font.pixelSize: 11 }
-        TabButton { text: "⊕ 导航"; font.pixelSize: 11 }
+        TabButton { text: "⧉ 任务"; font.pixelSize: 11 }
+        TabButton { text: "◎ 摇杆"; font.pixelSize: 11 }
         TabButton { text: "◈ 设备"; font.pixelSize: 11 }
         TabButton { text: "◉ 建图"; font.pixelSize: 11 }
         TabButton { text: "◇ 编辑"; font.pixelSize: 11 }
@@ -403,6 +234,95 @@ ApplicationWindow {
             }
             function onLoginFailed(reason) {
                 loginErrorLabel.text = reason;
+            }
+        }
+    }
+
+    // ── Shout Dialog ──
+    Dialog {
+        id: shoutDialog
+        title: "喊话"
+        modal: true
+        anchors.centerIn: parent
+        Material.accent: Material.Cyan
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        onClosed: {
+            if (audioStreamer.streaming) audioStreamer.stop()
+        }
+
+        ColumnLayout {
+            spacing: 16
+            width: 360
+
+            // Status
+            Label {
+                text: audioStreamer.streaming ? "正在喊话..." : "按下按钮开始喊话"
+                font.pixelSize: 14
+                color: audioStreamer.streaming ? "#76ff03" : "#546e7a"
+                Layout.alignment: Qt.AlignHCenter
+            }
+
+            // Big push-to-talk button
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                width: 120; height: 120
+                radius: 60
+                color: shoutArea.pressed ? "#00e5ff" : (audioStreamer.streaming ? "#004d40" : "#1a2a4a")
+                border.color: audioStreamer.streaming ? "#00e5ff" : "#2a4a6a"
+                border.width: 2
+
+                Label {
+                    anchors.centerIn: parent
+                    text: audioStreamer.streaming ? "喊话中" : "按住喊话"
+                    font.pixelSize: 14
+                    font.bold: true
+                    color: shoutArea.pressed ? "#0a0e1a" : "#00e5ff"
+                }
+
+                // Pulse animation while streaming
+                SequentialAnimation on border.width {
+                    running: audioStreamer.streaming
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 4; duration: 500 }
+                    NumberAnimation { to: 1; duration: 500 }
+                }
+
+                MultiPointTouchArea {
+                    id: shoutArea
+                    anchors.fill: parent
+                    onPressed: {
+                        piAPI.selectAudioDevice("plughw:3,0")
+                        audioStreamer.start()
+                    }
+                    onReleased: {
+                        audioStreamer.stop()
+                    }
+                }
+            }
+
+            // Volume
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label { text: "音量:"; font.pixelSize: 11; color: "#546e7a" }
+
+                Slider {
+                    id: volumeSlider
+                    Layout.fillWidth: true
+                    from: 0.0; to: 1.0; value: 0.8
+                    stepSize: 0.1
+                    Material.accent: Material.Cyan
+                    onValueChanged: piAPI.setAudioVolume(value)
+                }
+
+                Label {
+                    text: (volumeSlider.value * 100).toFixed(0) + "%"
+                    font.pixelSize: 10; color: "#80cbc4"
+                    font.family: "monospace"
+                    Layout.preferredWidth: 36
+                }
             }
         }
     }

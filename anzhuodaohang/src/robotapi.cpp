@@ -2,6 +2,7 @@
 #include <QNetworkRequest>
 #include <QUrl>
 #include <QJsonParseError>
+#include <QJsonArray>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
@@ -18,6 +19,7 @@ RobotAPI::RobotAPI(QObject *parent)
         if (m_paused.loadAcquire() || !m_alive.loadAcquire()) return;
         fetchStatus();
         fetchGps();
+        fetchAngularLinear();
     });
 }
 
@@ -208,6 +210,40 @@ void RobotAPI::fetchGps()
         m_gpsService = d.value("service").toInt();
 
         emit gpsUpdated();
+    });
+}
+
+// ── Fetch angular/linear velocity ──
+void RobotAPI::fetchAngularLinear()
+{
+    if (m_token.isEmpty() || m_paused.loadAcquire() || !m_alive.loadAcquire()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/real_time_data/angular_linear");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        QJsonParseError parseErr;
+        auto doc = QJsonDocument::fromJson(reply->readAll(), &parseErr);
+        if (parseErr.error != QJsonParseError::NoError) return;
+        auto obj = doc.object();
+        if (!obj.value("successed").toBool(false)) return;
+        auto d = obj.value("data").toObject();
+
+        m_angle = d.value("angle").toDouble();
+        auto lin = d.value("linear").toObject();
+        m_linearVelX = lin.value("x").toDouble();
+        m_linearVelY = lin.value("y").toDouble();
+        m_linearVelZ = lin.value("z").toDouble();
+        auto ang = d.value("angular").toObject();
+        m_angularVelX = ang.value("x").toDouble();
+        m_angularVelY = ang.value("y").toDouble();
+        m_angularVelZ = ang.value("z").toDouble();
+
+        emit velUpdated();
     });
 }
 
@@ -564,4 +600,432 @@ void RobotAPI::editMap(const QString &mapName, const QString &json)
         } else { msg = reply->errorString(); }
         emit commandResult("editMap", ok, msg);
     });
+}
+
+// ── Robot move (POST /cmd/robot_move, >10Hz loop) ──
+void RobotAPI::startMove(double linearSpeed, double slipAngle, double angularSpeed)
+{
+    m_linearSpeed = linearSpeed;
+    m_slipAngle = slipAngle;
+    m_angularSpeed = angularSpeed;
+
+    if (!m_moveTimer) {
+        m_moveTimer = new QTimer(this);
+        m_moveTimer->setInterval(80);  // ~12.5Hz
+        connect(m_moveTimer, &QTimer::timeout, this, [this]() {
+            if (m_token.isEmpty() || !m_alive.loadAcquire()) return;
+            QJsonObject body, speed;
+            speed["linearSpeed"] = m_linearSpeed;
+            speed["slip_angle"] = m_slipAngle;
+            speed["angularSpeed"] = m_angularSpeed;
+            body["speed"] = speed;
+
+            QUrl url(m_baseUrl + "/yhs-robot/cmd/robot_move");
+            QNetworkRequest req(url);
+            req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+            req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+            m_net->post(req, QJsonDocument(body).toJson());
+        });
+    }
+
+    if (!m_moving) {
+        m_moving = true;
+        emit movingChanged();
+        m_moveTimer->start();
+    }
+}
+
+void RobotAPI::stopMove()
+{
+    if (m_moveTimer) m_moveTimer->stop();
+    m_linearSpeed = 0;
+    m_slipAngle = 0;
+    m_angularSpeed = 0;
+    // Send one final zero-velocity command
+    QJsonObject body, speed;
+    speed["linearSpeed"] = 0;
+    speed["slip_angle"] = 0;
+    speed["angularSpeed"] = 0;
+    body["speed"] = speed;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/robot_move");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    m_net->post(req, QJsonDocument(body).toJson());
+
+    if (m_moving) {
+        m_moving = false;
+        emit movingChanged();
+    }
+}
+
+// ── Navigation points ──
+
+void RobotAPI::savePosition(const QString &name, const QString &mapName,
+                             int type, int moveType, bool markPoint,
+                             double angle, int gridX, int gridY)
+{
+    if (m_token.isEmpty()) {
+        setError("未连接机器人");
+        emit commandResult("savePosition", false, "未连接");
+        return;
+    }
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/pos");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QJsonObject body;
+    body["name"] = name;
+    body["mapName"] = mapName;
+    body["type"] = type;
+    body["moveType"] = moveType;
+    body["markPoint"] = markPoint;
+    if (!markPoint) {
+        body["angle"] = angle;
+        body["gridX"] = gridX;
+        body["gridY"] = gridY;
+    }
+
+    QNetworkReply *reply = m_net->post(req, QJsonDocument(body).toJson());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, name]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false;
+        QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else {
+            msg = reply->errorString();
+        }
+        emit commandResult("savePosition", ok, name + ": " + msg);
+    });
+}
+
+void RobotAPI::deletePosition(const QString &mapName, const QString &positionName)
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/pos?map_name=" + QUrl::toPercentEncoding(mapName)
+             + "&position_name=" + QUrl::toPercentEncoding(positionName));
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->deleteResource(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, positionName]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false;
+        QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else {
+            msg = reply->errorString();
+        }
+        emit commandResult("deletePosition", ok, positionName + ": " + msg);
+    });
+}
+
+void RobotAPI::fetchPositionList(const QString &mapName, const QString &type)
+{
+    if (m_token.isEmpty()) return;
+    QString path = "/yhs-robot/data/poslist?map_name=" + QUrl::toPercentEncoding(mapName);
+    if (!type.isEmpty())
+        path += "&type=" + QUrl::toPercentEncoding(type);
+    QUrl url(m_baseUrl + path);
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        auto doc = QJsonDocument::fromJson(reply->readAll());
+        auto obj = doc.object();
+        if (!obj.value("successed").toBool(false)) return;
+        m_positionList = obj.value("data").toVariant().toList();
+        emit positionListUpdated();
+    });
+}
+
+// ── Robot local status ──
+
+void RobotAPI::fetchLocalStatus()
+{
+    if (m_token.isEmpty() || m_paused.loadAcquire() || !m_alive.loadAcquire()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/real_time_data/robot_local_status");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        auto doc = QJsonDocument::fromJson(reply->readAll());
+        auto obj = doc.object();
+        if (!obj.value("successed").toBool(false)) return;
+        auto d = obj.value("data").toObject();
+        m_localX = d.value("x").toDouble();
+        m_localY = d.value("y").toDouble();
+        m_localAngle = d.value("angle").toDouble();
+        m_localStatus = d.value("status").toInt();
+        emit localStatusUpdated();
+    });
+}
+
+// ── Task queue ──
+
+void RobotAPI::startTaskQueue(bool loop, int loopCount, const QString &mapName,
+                               const QString &queueName, const QVariantList &tasks)
+{
+    if (m_token.isEmpty()) {
+        setError("未连接机器人");
+        emit commandResult("startTaskQueue", false, "未连接");
+        return;
+    }
+    QUrl url(m_baseUrl + "/yhs-robot/task_queue/start");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QJsonObject body;
+    body["loop"] = loop;
+    body["loop_count"] = loop ? loopCount : 1;
+    body["map_name"] = mapName;
+    body["name"] = queueName;
+
+    QJsonArray tasksArr;
+    for (const auto &t : tasks) {
+        auto obj = t.toJsonObject();
+        QJsonObject taskObj;
+        taskObj["name"] = "NavigationPointTask";
+        QJsonObject startParam;
+        startParam["map_name"] = obj.value("mapName").toString();
+        startParam["position_name"] = obj.value("name").toString();
+        taskObj["start_param"] = startParam;
+        tasksArr.append(taskObj);
+    }
+    body["tasks"] = tasksArr;
+
+    m_taskFinished = false;
+    emit taskFinishedChanged();
+
+    QNetworkReply *reply = m_net->post(req, QJsonDocument(body).toJson());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false;
+        QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else {
+            msg = reply->errorString();
+        }
+        emit commandResult("startTaskQueue", ok, msg);
+    });
+}
+
+void RobotAPI::pauseTaskQueue()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/task_queue/pause");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = reply->error() == QNetworkReply::NoError;
+        emit commandResult("pauseTaskQueue", ok, ok ? "已暂停" : reply->errorString());
+    });
+}
+
+void RobotAPI::resumeTaskQueue()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/task_queue/resume");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = reply->error() == QNetworkReply::NoError;
+        emit commandResult("resumeTaskQueue", ok, ok ? "已恢复" : reply->errorString());
+    });
+}
+
+void RobotAPI::checkTaskFinished()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/task_queue/task/is_finished");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        auto doc = QJsonDocument::fromJson(reply->readAll());
+        auto obj = doc.object();
+        if (!obj.value("successed").toBool(false)) return;
+        bool finished = obj.value("data").toBool(false);
+        if (m_taskFinished != finished) {
+            m_taskFinished = finished;
+            emit taskFinishedChanged();
+        }
+    });
+}
+
+// ── Auto recharge ──
+
+void RobotAPI::startRecharge(const QString &mapName, const QString &pointName)
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/recharge");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QJsonObject body;
+    body["map_name"] = mapName;
+    body["point_name"] = pointName;
+
+    QNetworkReply *reply = m_net->post(req, QJsonDocument(body).toJson());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, pointName]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = false;
+        QString msg;
+        if (reply->error() == QNetworkReply::NoError) {
+            auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            ok = obj.value("successed").toBool(false);
+            msg = obj.value("msg").toString();
+        } else {
+            msg = reply->errorString();
+        }
+        emit commandResult("startRecharge", ok, pointName + ": " + msg);
+    });
+}
+
+void RobotAPI::fetchRechargeStatus()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/data/recharge/status");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        auto doc = QJsonDocument::fromJson(reply->readAll());
+        auto obj = doc.object();
+        if (!obj.value("successed").toBool(false)) return;
+        m_rechargeStatus = QString::fromUtf8(doc.toJson(QJsonDocument::Compact));
+        emit rechargeStatusUpdated();
+    });
+}
+
+void RobotAPI::disRecharge()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/dis_recharge");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = reply->error() == QNetworkReply::NoError;
+        emit commandResult("disRecharge", ok, ok ? "已发送" : reply->errorString());
+    });
+}
+
+void RobotAPI::fetchDisRechargeStatus()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/dis_recharge/status");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+
+    QNetworkReply *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        if (reply->error() != QNetworkReply::NoError) return;
+        auto doc = QJsonDocument::fromJson(reply->readAll());
+        auto obj = doc.object();
+        if (!obj.value("successed").toBool(false)) return;
+        m_disRechargeStatus = QString::fromUtf8(doc.toJson(QJsonDocument::Compact));
+        emit disRechargeStatusUpdated();
+    });
+}
+
+void RobotAPI::pauseRecharge()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/recharge/pause");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = reply->error() == QNetworkReply::NoError;
+        emit commandResult("pauseRecharge", ok, ok ? "已暂停" : reply->errorString());
+    });
+}
+
+void RobotAPI::resumeRecharge()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/recharge/resume");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = reply->error() == QNetworkReply::NoError;
+        emit commandResult("resumeRecharge", ok, ok ? "已恢复" : reply->errorString());
+    });
+}
+
+void RobotAPI::cancelRecharge()
+{
+    if (m_token.isEmpty()) return;
+    QUrl url(m_baseUrl + "/yhs-robot/cmd/recharge/cancel");
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", ("Bearer " + m_token).toUtf8());
+    QNetworkReply *reply = m_net->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (!m_alive.loadAcquire()) return;
+        bool ok = reply->error() == QNetworkReply::NoError;
+        emit commandResult("cancelRecharge", ok, ok ? "已取消" : reply->errorString());
+    });
+}
+
+// ── Task chain persistence ──
+
+void RobotAPI::saveTaskChain(const QString &json)
+{
+    QSettings settings("AGVNav", "AGVNav");
+    settings.setValue("taskChainJson", json);
+}
+
+QString RobotAPI::loadTaskChain() const
+{
+    QSettings settings("AGVNav", "AGVNav");
+    return settings.value("taskChainJson", "").toString();
 }

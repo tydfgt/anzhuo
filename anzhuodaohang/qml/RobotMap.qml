@@ -8,18 +8,20 @@ import QtPositioning 6.8
 Item {
     id: root
 
-    // Fallback: Beijing center for demo when GPS=0
-    readonly property double defaultLat: 39.9042
-    readonly property double defaultLon: 116.4074
-    readonly property bool hasFix: robotAPI.gpsStatus >= 0 && (robotAPI.gpsLatitude !== 0 || robotAPI.gpsLongitude !== 0)
+    // Default: Guangzhou center
+    readonly property double defaultLat: 23.1291
+    readonly property double defaultLon: 113.2644
+    readonly property bool hasFix: robotAPI.gpsStatus >= 0 && (Math.abs(robotAPI.gpsLatitude) > 0.0001 || Math.abs(robotAPI.gpsLongitude) > 0.0001)
 
     Plugin {
         id: mapPlugin
         name: "osm"
-        PluginParameter {
-            name: "osm.mapping.providersrepository.address"
-            value: "https://tile.openstreetmap.org/"
-        }
+        // Use local provider list (offline fallback) via qrc resource
+        PluginParameter { name: "osm.mapping.providersrepository.address"; value: "qrc:/osm_providers.json" }
+        PluginParameter { name: "osm.mapping.highdpi_tiles"; value: false }
+        // Offline cache: 200MB disk
+        PluginParameter { name: "osm.mapping.cache.disk.size"; value: "209715200" }
+        PluginParameter { name: "osm.mapping.cache.memory.size"; value: "16777216" }
     }
 
     Map {

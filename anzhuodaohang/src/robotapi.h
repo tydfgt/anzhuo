@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QAtomicInt>
 #include <QVariantList>
+#include <QSettings>
 
 class RobotAPI : public QObject
 {
@@ -60,6 +61,25 @@ class RobotAPI : public QObject
     Q_PROPERTY(QString mapImageUrl READ mapImageUrl NOTIFY mapImageUrlChanged)
     Q_PROPERTY(QVariantList mapList READ mapList NOTIFY mapListUpdated)
     Q_PROPERTY(QString useMap READ useMap NOTIFY useMapChanged)
+
+    // Velocity properties
+    Q_PROPERTY(double linearVelX READ linearVelX NOTIFY velUpdated)
+    Q_PROPERTY(double linearVelY READ linearVelY NOTIFY velUpdated)
+    Q_PROPERTY(double linearVelZ READ linearVelZ NOTIFY velUpdated)
+    Q_PROPERTY(double angularVelX READ angularVelX NOTIFY velUpdated)
+    Q_PROPERTY(double angularVelY READ angularVelY NOTIFY velUpdated)
+    Q_PROPERTY(double angularVelZ READ angularVelZ NOTIFY velUpdated)
+    Q_PROPERTY(double angle READ angle NOTIFY velUpdated)
+
+    // Task chain properties
+    Q_PROPERTY(QVariantList positionList READ positionList NOTIFY positionListUpdated)
+    Q_PROPERTY(double localX READ localX NOTIFY localStatusUpdated)
+    Q_PROPERTY(double localY READ localY NOTIFY localStatusUpdated)
+    Q_PROPERTY(double localAngle READ localAngle NOTIFY localStatusUpdated)
+    Q_PROPERTY(int localStatus READ localStatus NOTIFY localStatusUpdated)
+    Q_PROPERTY(bool taskFinished READ taskFinished NOTIFY taskFinishedChanged)
+    Q_PROPERTY(QString rechargeStatus READ rechargeStatus NOTIFY rechargeStatusUpdated)
+    Q_PROPERTY(QString disRechargeStatus READ disRechargeStatus NOTIFY disRechargeStatusUpdated)
 
 public:
     explicit RobotAPI(QObject *parent = nullptr);
@@ -113,11 +133,31 @@ public:
     QString useMap() const { return m_useMap; }
     QString mapEditorImageUrl() const { return m_mapEditorImageUrl; }
     QString obstacleData() const { return m_obstacleData; }
+    bool moving() const { return m_moving; }
+
+    double linearVelX() const { return m_linearVelX; }
+    double linearVelY() const { return m_linearVelY; }
+    double linearVelZ() const { return m_linearVelZ; }
+    double angularVelX() const { return m_angularVelX; }
+    double angularVelY() const { return m_angularVelY; }
+    double angularVelZ() const { return m_angularVelZ; }
+    double angle() const { return m_angle; }
+
+    // Task chain getters
+    QVariantList positionList() const { return m_positionList; }
+    double localX() const { return m_localX; }
+    double localY() const { return m_localY; }
+    double localAngle() const { return m_localAngle; }
+    int localStatus() const { return m_localStatus; }
+    bool taskFinished() const { return m_taskFinished; }
+    QString rechargeStatus() const { return m_rechargeStatus; }
+    QString disRechargeStatus() const { return m_disRechargeStatus; }
 
     Q_INVOKABLE void login(const QString &userCode = "admin", const QString &password = "admin123");
     Q_INVOKABLE void logout();
     Q_INVOKABLE void fetchStatus();
     Q_INVOKABLE void fetchGps();
+    Q_INVOKABLE void fetchAngularLinear();
     Q_INVOKABLE void setPaused(bool paused);
 
     // Mapping API
@@ -137,6 +177,42 @@ public:
     Q_INVOKABLE void setObstacle(const QString &mapName, const QString &json);
     Q_INVOKABLE void editMap(const QString &mapName, const QString &json);
 
+    // Robot movement (joystick)
+    Q_INVOKABLE void startMove(double linearSpeed, double slipAngle, double angularSpeed);
+    Q_INVOKABLE void stopMove();
+
+    // Navigation points
+    Q_INVOKABLE void savePosition(const QString &name, const QString &mapName,
+                                   int type = 2, int moveType = 1, bool markPoint = true,
+                                   double angle = 0, int gridX = 0, int gridY = 0);
+    Q_INVOKABLE void deletePosition(const QString &mapName, const QString &positionName);
+    Q_INVOKABLE void fetchPositionList(const QString &mapName, const QString &type = "");
+
+    // Robot local status
+    Q_INVOKABLE void fetchLocalStatus();
+
+    // Task queue
+    Q_INVOKABLE void startTaskQueue(bool loop, int loopCount, const QString &mapName,
+                                     const QString &queueName, const QVariantList &tasks);
+    Q_INVOKABLE void pauseTaskQueue();
+    Q_INVOKABLE void resumeTaskQueue();
+    Q_INVOKABLE void checkTaskFinished();
+
+    // Auto recharge
+    Q_INVOKABLE void startRecharge(const QString &mapName, const QString &pointName);
+    Q_INVOKABLE void fetchRechargeStatus();
+    Q_INVOKABLE void disRecharge();
+    Q_INVOKABLE void fetchDisRechargeStatus();
+    Q_INVOKABLE void pauseRecharge();
+    Q_INVOKABLE void resumeRecharge();
+    Q_INVOKABLE void cancelRecharge();
+
+    // Task chain persistence
+    Q_INVOKABLE void saveTaskChain(const QString &json);
+    Q_INVOKABLE QString loadTaskChain() const;
+
+    Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
+
     // Map editor image
     Q_PROPERTY(QString mapEditorImageUrl READ mapEditorImageUrl NOTIFY mapEditorImageUrlChanged)
     Q_PROPERTY(QString obstacleData READ obstacleData NOTIFY obstacleDataChanged)
@@ -151,14 +227,21 @@ signals:
     void loginSuccess();
     void loginFailed(const QString &reason);
     void gpsUpdated();
+    void velUpdated();
     void mappingChanged();
     void mapImageUrlChanged();
     void mapListUpdated();
     void useMapChanged();
     void obstacleDataChanged();
     void mapEditorImageUrlChanged();
+    void movingChanged();
     void mapImageReady(const QString &path);
     void commandResult(const QString &cmd, bool success, const QString &msg);
+    void positionListUpdated();
+    void localStatusUpdated();
+    void taskFinishedChanged();
+    void rechargeStatusUpdated();
+    void disRechargeStatusUpdated();
 
 private:
     QNetworkAccessManager *m_net;
@@ -214,6 +297,28 @@ private:
     QString m_mapEditorImageUrl;
     QString m_obstacleData;
     QTimer *m_mapImageTimer = nullptr;
+
+    // Robot move
+    bool m_moving = false;
+    double m_linearSpeed = 0;
+    double m_slipAngle = 0;
+    double m_angularSpeed = 0;
+    QTimer *m_moveTimer = nullptr;
+
+    // Velocity data
+    double m_linearVelX = 0, m_linearVelY = 0, m_linearVelZ = 0;
+    double m_angularVelX = 0, m_angularVelY = 0, m_angularVelZ = 0;
+    double m_angle = 0;
+
+    // Task chain data
+    QVariantList m_positionList;
+    double m_localX = 0;
+    double m_localY = 0;
+    double m_localAngle = 0;
+    int m_localStatus = 0;
+    bool m_taskFinished = true;
+    QString m_rechargeStatus;
+    QString m_disRechargeStatus;
 
     void setError(const QString &err);
 };
