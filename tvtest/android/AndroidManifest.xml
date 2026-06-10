@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.cedar.xunjiantv"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+
+    <!-- Android TV 必需权限 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- 声明为 TV 应用 -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="true" />
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+
+    <application
+        android:label="巡检监测平台"
+        android:theme="@style/Theme.XunJianTV"
+        android:icon="@drawable/icon"
+        android:banner="@drawable/icon">
+
+        <activity
+            android:name="com.cedar.xunjiantv.XunJianTvActivity"
+            android:label="巡检监测平台"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation"
+            android:screenOrientation="landscape"
+            android:launchMode="singleTop">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="XunJianTV" />
+        </activity>
+    </application>
+</manifest>
