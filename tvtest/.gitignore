@@ -1,5 +1,6 @@
 # 构建产物
 build/
+debug.keystore
 *.apk
 *.apk.idsig
 *.o
@@ -8,17 +9,14 @@ moc_*
 qrc_*
 qmlcache_loader.cpp
 
-# Gradle 缓存
-.gradle/
+# Gradle
+android/.gradle/
+android/build.gradle.bak
 
 # 临时文件
 screen*.png
 test*.png
 dialog.png
-*.bak
 
 # Qt Creator
 *.pro.user
-
-# 签名密钥
-debug.keystore
